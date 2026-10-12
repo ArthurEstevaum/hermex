@@ -26,10 +26,20 @@ Objetivo de hoje: CLI funcional que grava, verifica (sessão inteira e trecho) e
 - [x] Properties: roundtrip de encode/decode; chunker não perde nem duplica bytes
 
 ### 2. Core: verificação (~1h)
-- [ ] `Report` com status por bloco e da sessão
-- [ ] `Verifier.verify_session/…` e `Verifier.verify_clip/…`
-- [ ] Properties de detecção: mutação de byte, remoção, reordenação, truncamento sem selo
-- [ ] Property: todo trecho contíguo válido é aceito
+- [x] `Report` com status por bloco e da sessão
+- [x] `Verifier.verify_session/5` e `Verifier.verify_clip/5`
+- [x] Properties de detecção: mutação de byte, remoção, reordenação, truncamento sem selo
+- [x] Property: todo trecho contíguo válido é aceito
+
+  **Decisão registrada:** `:seal_mismatch` vs `:truncated` — `:seal_mismatch` quando a
+  *assinatura* do selo é inválida (selo não confiável, independente do conteúdo);
+  `:truncated` quando a assinatura do selo é válida mas seu conteúdo
+  (`total_chunks`/`last_record_hash`) não bate com os registros presentes (confiável,
+  mas a sessão não corresponde ao que ele atesta).
+
+  **Decisão registrada:** `signer` é sempre recebido como argumento de fora, nunca
+  escolhido a partir do `alg_id` do próprio arquivo — é o que torna `alg_id` uma defesa
+  real contra downgrade (`header_valid?` exige `signer.alg_id() == header.alg_id`).
 
 ### 3. Assinatura (~30 min)
 - [x] Behaviour `Signer` (incluindo identificador de algoritmo)
