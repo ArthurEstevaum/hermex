@@ -1,0 +1,65 @@
+# Hermex: plano da Fase 1
+
+Objetivo de hoje: CLI funcional que grava, verifica (sessão inteira e trecho) e demonstra a diferença entre o modo só-hash e o modo assinado. Ver `CLAUDE.md` para arquitetura e formato.
+
+## Etapas
+
+### 0. Setup (~20 min)
+- [x] `mix new . --sup` (no diretório já existente, não em subpasta)
+- [x] `flake.nix` com Elixir 1.20 / OTP 28 (`beam28Packages`) e ffmpeg — validado com `nix develop`: compila, `mix test`, `credo --strict` e `dialyzer` limpos
+- [x] Deps: `stream_data`, `mox`, `jason`, `owl`, `dialyxir`, `credo`
+- [x] Confirmar suporte a ML-DSA no OTP local (`:crypto.info_lib()`, `:crypto.supports()`) e anotar o resultado aqui
+
+  **Resultado (`nix develop`, ambiente oficial):** OTP 28.5.0.7 / Elixir 1.20.4,
+  `:crypto.info_lib() == [{"OpenSSL", _, "OpenSSL 3.5.8 25 Aug 2026"}]`.
+  `:crypto.supports(:public_keys)` inclui `:mldsa44`, `:mldsa65`, `:mldsa87`.
+  **ML-DSA disponível** — o adapter `MlDsa65` do "se sobrar tempo" abaixo é viável.
+
+  **Fallback sem Nix (`asdf`, OTP 27 / OpenSSL 3.0.13):** sem ML-DSA, só `:eddsa`/`:ed25519`.
+
+### 1. Core: tipos e codificação (~1h)
+- [x] `Encoding` com primitivas binárias
+- [x] `SessionHeader`, `ChunkRecord`, `Seal` com encode/decode canônico e tags de domínio
+- [x] `Signed` (payload + signature, com `message/1` para a mensagem assinada com tag)
+- [x] `Chunker`: buffer de bytes para blocos completos, preservando o resto
+- [x] `Chain`: cálculo de `prev_hash` e construção dos registros
+- [x] Properties: roundtrip de encode/decode; chunker não perde nem duplica bytes
+
+### 2. Core: verificação (~1h)
+- [ ] `Report` com status por bloco e da sessão
+- [ ] `Verifier.verify_session/…` e `Verifier.verify_clip/…`
+- [ ] Properties de detecção: mutação de byte, remoção, reordenação, truncamento sem selo
+- [ ] Property: todo trecho contíguo válido é aceito
+
+### 3. Assinatura (~30 min)
+- [ ] Behaviour `Signer` (incluindo identificador de algoritmo)
+- [ ] `Ed25519File`: gera/carrega par de chaves em arquivo
+- [ ] `Unsigned`: assinatura vazia, verificação sempre aceita
+- [ ] Teste-demonstração: recalcular a cadeia passa no `Unsigned` e falha no `Ed25519File`
+
+### 4. Shell (~1h)
+- [ ] `RecorderState` (reducer puro) + testes sem processos
+- [ ] `AudioSource.Ffmpeg` via Port
+- [ ] `Store.Fs`: `sessions/<id>/` com `audio.raw` e `manifest.jsonl` (append a cada bloco, campos binários em base64)
+- [ ] `Recorder` GenServer interpretando os comandos do reducer
+- [ ] Supervisão: Recorder sob DynamicSupervisor
+
+### 5. CLI (~40 min)
+- [ ] `record`: bloco ao vivo com tempo, blocos assinados e medidor de nível (Owl)
+- [ ] `verify`: barra de integridade colorida por bloco + tabela de falhas
+- [ ] `clip`: extrai e verifica blocos i..j
+- [ ] `attack`: roda os cenários nos dois modos e mostra o resultado em caixas
+
+## Se apertar o tempo, cortar nesta ordem
+1. Mox (usar fakes escritos à mão)
+2. Dialyzer
+3. Comando `clip` na CLI (manter a função no core)
+
+## Se sobrar tempo
+- [ ] Exportar a sessão como WAV
+- [ ] Lib `boundary` para o compilador impedir o core de depender do shell
+- [ ] Eventos `:telemetry`
+- [ ] Adapter `MlDsa65` e `Composite` (Ed25519 + ML-DSA, ambas exigidas)
+- [ ] Medir overhead de assinatura por bloco (Ed25519 vs ML-DSA) e exibir na CLI
+- [ ] Chave no TPM via `tpm2-tools`
+- [ ] Distribuição como binário único com Burrito
