@@ -28,7 +28,7 @@ Cada efeito é um behaviour em `Hermex.Ports.*`, com adapters trocáveis em `Her
 
 | Port | Adapters |
 |---|---|
-| `Signer` | `Ed25519File`, `Unsigned` (modo só-hash), futuramente `MlDsa65`, `Composite`, TPM |
+| `Signer` | `Ed25519File`, `MlDsa65` (ML-DSA-65/FIPS 204), `Composite` (as duas, ambas exigidas), `Unsigned` (modo só-hash), futuramente TPM |
 | `AudioSource` | `Ffmpeg` (microfone), `WavFile`, fake para testes |
 | `Clock` | sistema, fake determinístico |
 | `Store` | `Fs` (JSON Lines, append a cada bloco) |
@@ -93,6 +93,7 @@ lib/hermex/
     encoding.ex          # primitivas de codificação binária
     chunker.ex           # buffer de bytes -> blocos completos
     chain.ex             # encadeamento de registros
+    signed.ex            # payload + assinatura, message/1 monta tag <> encode(payload)
     level_meter.ex       # RMS do bloco, para a UI
     recorder_state.ex    # reducer: (estado, evento) -> {estado, [comando]}
     verifier.ex          # manifesto + áudio -> relatório
@@ -100,7 +101,11 @@ lib/hermex/
   ports/                 # behaviours
     signer.ex  audio_source.ex  clock.ex  store.ex
   adapters/
-    signer/ed25519_file.ex  signer/unsigned.ex
+    signer/key_file.ex       # persistência comum de par de chaves em arquivo
+    signer/ed25519_file.ex
+    signer/ml_dsa65.ex       # ML-DSA-65 (FIPS 204), pós-quântico
+    signer/composite.ex      # Ed25519 + ML-DSA-65, ambas exigidas
+    signer/unsigned.ex
     audio_source/ffmpeg.ex  audio_source/wav_file.ex
     clock/system.ex
     store/fs.ex

@@ -32,10 +32,12 @@ Objetivo de hoje: CLI funcional que grava, verifica (sessão inteira e trecho) e
 - [ ] Property: todo trecho contíguo válido é aceito
 
 ### 3. Assinatura (~30 min)
-- [ ] Behaviour `Signer` (incluindo identificador de algoritmo)
-- [ ] `Ed25519File`: gera/carrega par de chaves em arquivo
-- [ ] `Unsigned`: assinatura vazia, verificação sempre aceita
-- [ ] Teste-demonstração: recalcular a cadeia passa no `Unsigned` e falha no `Ed25519File`
+- [x] Behaviour `Signer` (incluindo identificador de algoritmo)
+- [x] `Ed25519File`: gera/carrega par de chaves em arquivo
+- [x] `Unsigned`: assinatura vazia, verificação sempre aceita
+- [x] `MlDsa65` e `Composite` (adiantados do "se sobrar tempo" — ML-DSA disponível no `nix develop`)
+- [x] Teste-demonstração: recalcular a cadeia passa no `Unsigned` e falha em todo modo assinado
+      (`Ed25519File`, `MlDsa65`, `Composite`) — `test/hermex/signature_demo_test.exs`
 
 ### 4. Shell (~1h)
 - [ ] `RecorderState` (reducer puro) + testes sem processos
@@ -59,7 +61,6 @@ Objetivo de hoje: CLI funcional que grava, verifica (sessão inteira e trecho) e
 - [ ] Exportar a sessão como WAV
 - [ ] Lib `boundary` para o compilador impedir o core de depender do shell
 - [ ] Eventos `:telemetry`
-- [ ] Adapter `MlDsa65` e `Composite` (Ed25519 + ML-DSA, ambas exigidas)
-- [ ] Medir overhead de assinatura por bloco (Ed25519 vs ML-DSA) e exibir na CLI
+- [ ] Medir overhead de assinatura por bloco (Ed25519 vs ML-DSA vs Composite) e exibir na CLI
 - [ ] Chave no TPM via `tpm2-tools`
 - [ ] Distribuição como binário único com Burrito
