@@ -50,11 +50,27 @@ Objetivo de hoje: CLI funcional que grava, verifica (sessão inteira e trecho) e
       (`Ed25519File`, `MlDsa65`, `Composite`) — `test/hermex/signature_demo_test.exs`
 
 ### 4. Shell (~1h)
-- [ ] `RecorderState` (reducer puro) + testes sem processos
-- [ ] `AudioSource.Ffmpeg` via Port
-- [ ] `Store.Fs`: `sessions/<id>/` com `audio.raw` e `manifest.jsonl` (append a cada bloco, campos binários em base64)
-- [ ] `Recorder` GenServer interpretando os comandos do reducer
-- [ ] Supervisão: Recorder sob DynamicSupervisor
+- [x] `RecorderState` (reducer puro) + testes sem processos
+- [x] Ports `Clock`, `AudioSource` e `Store` + adapters `Clock.System`
+- [x] `AudioSource.Ffmpeg` via Port
+- [x] `Store.Fs`: `sessions/<id>/` com `audio.raw` e `manifest.jsonl` (append a cada bloco, campos binários em base64) + `read_session/1`
+- [x] `Recorder` GenServer interpretando os comandos do reducer
+- [x] Supervisão: Recorder sob DynamicSupervisor (`restart: :temporary`)
+
+  **Mox não foi usado** (é o item 1 da lista de cortes): a `AudioSource` é *push-based*,
+  onde um fake escrito à mão é mais natural que expectativas de chamada, e para `Store`
+  e `Signer` os adapters reais (`Fs` em `tmp_dir`, `Ed25519File`) dão asserções mais
+  fortes — o teste lê a sessão do disco e passa no verificador de verdade.
+
+  **Smoke test com ffmpeg real** (gerador `lavfi`, sem microfone): 2 blocos em 5s com
+  `-re`, `audio.raw` = 2 × 64.000 bytes, `header_valid?: true`, `session_status: :sealed`.
+  Tamanhos no disco batem com o layout projetado: header 83B, chunk 101B, selo 69B,
+  assinatura Ed25519 64B. Sem `-re` o ffmpeg inunda o recorder (~25 mil blocos em 5s) —
+  documentado no adapter, relevante para o futuro `AudioSource.WavFile`.
+
+  **Invariante fechada:** o rabo parcial nunca vira registro, então
+  `byte_size(audio.raw) == total_chunks * chunk_bytes`. `Fs.read_session/1` devolve
+  `:extra_audio_bytes` para expor áudio apensado que nenhum registro cobre.
 
 ### 5. CLI (~40 min)
 - [ ] `record`: bloco ao vivo com tempo, blocos assinados e medidor de nível (Owl)
