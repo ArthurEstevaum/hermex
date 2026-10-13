@@ -52,7 +52,9 @@ defmodule Hermex.Recorder do
   de apresentação, e o recorder não tem por que conhecer o medidor.
   """
   @type notification ::
-          {:hermex_chunk, %{index: non_neg_integer(), audio: binary(), captured_at_us: integer()}}
+          {:hermex_session, %{session_id: binary()}}
+          | {:hermex_chunk,
+             %{index: non_neg_integer(), audio: binary(), captured_at_us: integer()}}
 
   @impl true
   def init(opts) do
@@ -68,6 +70,12 @@ defmodule Hermex.Recorder do
     with {:ok, store_handle} <- store.open(session_id, Keyword.get(opts, :store_opts, [])),
          :ok <- store.put_header(store_handle, sign(signer, signer_key, header)),
          {:ok, source_handle} <- audio_source.open(audio_source_opts(header, opts)) do
+      # Avisa o session_id já na partida: quem está na UI precisa saber
+      # onde a sessão está sendo escrita antes do fim, e se a fonte de
+      # áudio morrer no meio não há mais ninguém para perguntar.
+      subscriber = Keyword.get(opts, :subscriber)
+      if subscriber, do: send(subscriber, {:hermex_session, %{session_id: session_id}})
+
       {:ok,
        %{
          signer: signer,
@@ -77,7 +85,7 @@ defmodule Hermex.Recorder do
          audio_source: audio_source,
          source_handle: source_handle,
          clock: clock,
-         subscriber: Keyword.get(opts, :subscriber),
+         subscriber: subscriber,
          session_id: session_id,
          recorder_state: RecorderState.new(header)
        }}

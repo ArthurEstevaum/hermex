@@ -27,7 +27,12 @@ defmodule Hermex.Adapters.Signer.MlDsa65 do
 
   @impl true
   def sign({_public, private}, message) do
-    :crypto.sign(:mldsa65, :none, message, private)
+    # A chave privada vai na forma documentada `{:seed | :expandedkey,
+    # bytes}`. O OTP 28.5 aceita o binário cru, mas o 28.1 recusa com
+    # "MLDSA key not 2-tuple" — só apareceu ao rodar o binário
+    # standalone, que embute 28.1. `generate_key/2` devolve a chave
+    # expandida (4032 bytes para ML-DSA-65), não a semente de 32.
+    :crypto.sign(:mldsa65, :none, message, {:expandedkey, private})
   end
 
   @impl true

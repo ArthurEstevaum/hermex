@@ -28,6 +28,9 @@ hermex-*.tar
 # Binário gerado por mix escript.build
 /hermex
 
+# Binário standalone gerado pelo Burrito
+/burrito_out/
+
 # Dialyzer PLT cache
 /priv/plts/
 

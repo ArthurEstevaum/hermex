@@ -104,4 +104,26 @@ Objetivo de hoje: CLI funcional que grava, verifica (sessão inteira e trecho) e
 - [ ] Eventos `:telemetry`
 - [ ] Medir overhead de assinatura por bloco (Ed25519 vs ML-DSA vs Composite) e exibir na CLI
 - [ ] Chave no TPM via `tpm2-tools`
-- [ ] Distribuição como binário único com Burrito
+- [x] Distribuição como binário único com Burrito
+
+  `nix develop .#release` + `MIX_ENV=prod mix release hermex` → `burrito_out/hermex_linux`
+  (~15 MB). Verificado rodando com `env -i PATH=/usr/bin:/bin`, sem Erlang, Elixir
+  nem ffmpeg: `attack`, e `verify` de uma sessão `ed25519+mldsa65`.
+
+  **Por que um shell separado:** a OTP que compila tem que ser a mesma versão da
+  ERTS embutida. O `Burrito.Steps.Patch.CopyERTS` troca as NIFs casando caminhos por
+  nome de diretório versionado (`lib/crypto-X.Y`), então com OTP 28.5.0.7 local e
+  ERTS 28.3.1 o `crypto.so` do nix sobrava e o binário morria com
+  `EVP_PKEY_verify_message_init: symbol not found`. O shell `.#release` fixa OTP 28.1,
+  a mais nova que o CDN do Burrito publica.
+
+  **A ERTS do nix não serve para embutir:** fica ligada à glibc do nix store e, fora
+  daquele ambiente, falha com `undefined symbol: __nptl_change_stack_perm`. A build
+  musl universal do Burrito é justamente o que dá portabilidade entre distros.
+
+  **Bug de portabilidade achado aqui:** no OTP 28.1, `:crypto.sign/5` exige a chave
+  privada ML-DSA na forma documentada `{:seed | :expandedkey, bytes}`; o 28.5 aceita o
+  binário cru, que era o que o adapter passava. A suíte rodando só em 28.5 nunca pegou.
+  Corrigido em `MlDsa65.sign/2` (a forma com tag funciona nas duas versões).
+
+  **Limitação:** `record` continua precisando de `ffmpeg` na máquina alvo.

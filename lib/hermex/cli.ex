@@ -42,10 +42,21 @@ defmodule Hermex.CLI do
   ALG: ed25519 (padrão) | mldsa65 | composite | unsigned
   """
 
+  @doc """
+  Entrada do escript, que precisa subir a aplicação antes de rodar.
+
+  O binário do Burrito não passa por aqui: lá a aplicação já está
+  subindo, e `Application.ensure_all_started/1` de dentro do próprio
+  `start/2` travaria. Esse caminho chama `run/1` direto.
+  """
   @spec main([String.t()]) :: :ok
   def main(argv) do
     {:ok, _apps} = Application.ensure_all_started(:hermex)
+    run(argv)
+  end
 
+  @spec run([String.t()]) :: :ok
+  def run(argv) do
     # O stdout é o relatório; log vai para stderr. Sem isso, um relatório
     # canalizado para `head` ainda suja a tela com o Logger reclamando do
     # cano fechado.
@@ -98,39 +109,59 @@ defmodule Hermex.CLI do
     rate = Keyword.get(opts, :rate, 16_000)
     chunk_seconds = Keyword.get(opts, :chunk_seconds, 2)
 
-    {:ok, recorder} =
-      Hermex.Recorder.start_link(
-        signer: signer,
-        signer_key: key,
-        store: Fs,
-        store_opts: [root: root],
-        audio_source: Ffmpeg,
-        audio_source_opts: audio_opts(opts),
-        sample_rate: rate,
-        chunk_seconds: chunk_seconds,
-        subscriber: self()
-      )
+    recorder =
+      case Hermex.Recorder.start_link(
+             signer: signer,
+             signer_key: key,
+             store: Fs,
+             store_opts: [root: root],
+             audio_source: Ffmpeg,
+             audio_source_opts: audio_opts(opts),
+             sample_rate: rate,
+             chunk_seconds: chunk_seconds,
+             subscriber: self()
+           ) do
+        {:ok, recorder} -> recorder
+        {:error, reason} -> abort(reason)
+      end
 
-    IO.puts("gravando (#{signer.alg_id()}, blocos de #{chunk_seconds}s) — ENTER para parar")
+    receive do
+      {:hermex_session, %{session_id: session_id}} ->
+        dir = Fs.session_dir(root, session_id)
 
-    owner = self()
-    spawn_link(fn -> send(owner, wait_for_stop(Keyword.get(opts, :seconds))) end)
-    loop(chunk_seconds)
+        IO.puts(
+          "gravando em #{dir} (#{signer.alg_id()}, blocos de #{chunk_seconds}s) — ENTER para parar"
+        )
 
-    {:ok, %{session_id: session_id, total_chunks: total}} = Hermex.Recorder.stop(recorder)
+        monitor = Process.monitor(recorder)
+        owner = self()
+        spawn_link(fn -> send(owner, wait_for_stop(Keyword.get(opts, :seconds))) end)
 
-    IO.puts("\n#{total} blocos em #{Fs.session_dir(root, session_id)}")
+        case loop(chunk_seconds, monitor) do
+          :stopped ->
+            {:ok, %{total_chunks: total}} = Hermex.Recorder.stop(recorder)
+            IO.puts("\n#{total} blocos em #{dir}")
+
+          :source_ended ->
+            IO.puts(
+              "\na fonte de áudio terminou antes do pedido de parada; a sessão foi selada em #{dir}"
+            )
+        end
+    end
   end
 
-  defp loop(chunk_seconds) do
+  defp loop(chunk_seconds, monitor) do
     receive do
       {:hermex_chunk, chunk} ->
         level = LevelMeter.rms(chunk.audio, 16)
         Render.recording_chunk(chunk.index, level, (chunk.index + 1) * chunk_seconds * 1.0)
-        loop(chunk_seconds)
+        loop(chunk_seconds, monitor)
 
       :hermex_stop ->
-        :ok
+        :stopped
+
+      {:DOWN, ^monitor, :process, _pid, _reason} ->
+        :source_ended
     end
   end
 
@@ -286,5 +317,11 @@ defmodule Hermex.CLI do
   end
 
   defp inspect_reason(reason) when is_binary(reason), do: reason
+
+  defp inspect_reason(:ffmpeg_not_found),
+    do: "ffmpeg não encontrado no PATH — é ele que captura o áudio"
+
+  defp inspect_reason(:enoent), do: "arquivo ou diretório não encontrado"
+  defp inspect_reason(:eacces), do: "permissão negada"
   defp inspect_reason(reason), do: inspect(reason)
 end
