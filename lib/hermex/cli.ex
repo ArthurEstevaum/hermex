@@ -271,9 +271,13 @@ defmodule Hermex.CLI do
   defp load_key(Unsigned, _path), do: Unsigned.new()
 
   defp load_key(Composite, path),
-    do: Composite.load_or_generate(path <> ".ed25519", path <> ".mldsa65")
+    do: Composite.load_or_generate(key_path(path, "ed25519"), key_path(path, "mldsa65"))
 
-  defp load_key(signer, path), do: signer.load_or_generate(path <> "." <> signer.alg_id())
+  defp load_key(signer, path), do: signer.load_or_generate(key_path(path, signer.alg_id()))
+
+  # Arquivos de chave sempre terminam em .key, para que uma única regra
+  # do .gitignore cubra qualquer algoritmo, presente ou futuro.
+  defp key_path(path, alg_id), do: "#{path}.#{alg_id}.key"
 
   @spec abort(term()) :: no_return()
   defp abort(reason) do
