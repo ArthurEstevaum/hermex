@@ -99,7 +99,23 @@ Objetivo de hoje: CLI funcional que grava, verifica (sessão inteira e trecho) e
 3. Comando `clip` na CLI (manter a função no core)
 
 ## Se sobrar tempo
-- [ ] Exportar a sessão como WAV
+- [x] Exportar a sessão como WAV
+
+  `Hermex.Core.Wav` (puro) + `hermex export DIR [--out F] [--from I --to J] [--force]`.
+  Validado contra leitor independente: o `ffprobe` reconhece como `pcm_s16le 16000 Hz`,
+  e o ffmpeg decodificando o WAV devolve bytes **idênticos** ao `audio.raw` assinado —
+  a exportação é sem perdas, então dá para re-verificar a partir do WAV.
+
+  **O export verifica antes de escrever** e recusa sessão adulterada (exit 1, nenhum
+  arquivo criado) a menos que venha `--force`. Entregar áudio de uma sessão adulterada
+  sem avisar seria o oposto do que a ferramenta existe para fazer.
+
+  **`clip --out` continua gravando PCM cru**, de propósito: ali o valor é o arquivo ser
+  byte a byte o que foi verificado, e o cabeçalho de 44 bytes quebraria isso.
+
+  **`Report.no_findings?/1`** nasceu aqui, para que `export` e `attack` concordem sobre
+  o que conta como adulteração. Não se chama `valid?` justamente para não colapsar a
+  nuance do `:unsealed`, que não é achado.
 - [ ] Lib `boundary` para o compilador impedir o core de depender do shell
 - [ ] Eventos `:telemetry`
 - [ ] Medir overhead de assinatura por bloco (Ed25519 vs ML-DSA vs Composite) e exibir na CLI

@@ -11,7 +11,7 @@ defmodule Hermex.CLI do
   alias Hermex.Adapters.Signer.{Composite, Ed25519File, MlDsa65, Unsigned}
   alias Hermex.Adapters.Store.Fs
   alias Hermex.CLI.{Attack, Render}
-  alias Hermex.Core.{LevelMeter, Verifier}
+  alias Hermex.Core.{LevelMeter, Report, Verifier, Wav}
 
   @signers %{
     "ed25519" => Ed25519File,
@@ -35,6 +35,11 @@ defmodule Hermex.CLI do
 
     hermex clip DIR --from I --to J [--alg ALG] [--out FILE]
         Verifica os blocos I..J sem precisar do resto da sessão.
+        --out grava o PCM cru: exatamente os bytes que foram verificados.
+
+    hermex export DIR [--out FILE] [--from I --to J] [--alg ALG] [--force]
+        Verifica e exporta como WAV, pronto para ouvir. Recusa exportar
+        sessão adulterada, a menos que --force.
 
     hermex attack
         Roda os cenários de adulteração nos dois modos.
@@ -66,6 +71,7 @@ defmodule Hermex.CLI do
       ["record" | rest] -> record(rest)
       ["verify" | rest] -> verify(rest)
       ["clip" | rest] -> clip(rest)
+      ["export" | rest] -> export(rest)
       ["attack" | _rest] -> attack()
       _ -> IO.puts(@usage)
     end
@@ -236,6 +242,114 @@ defmodule Hermex.CLI do
       write_clip(Keyword.get(opts, :out), audio)
     else
       {:error, reason} -> abort(reason)
+    end
+  end
+
+  defp export(argv) do
+    {opts, rest} =
+      OptionParser.parse!(argv,
+        strict: [out: :string, from: :integer, to: :integer, alg: :string, force: :boolean]
+      )
+
+    with {:ok, dir} <- fetch_dir(rest),
+         {:ok, session} <- Fs.read_session(dir),
+         {:ok, signer} <- signer_from(Keyword.get(opts, :alg) || session.header.payload.alg_id),
+         {:ok, range} <- fetch_range(opts, session),
+         {:ok, audio} <- export_audio(session, signer, range, opts) do
+      header = session.header.payload
+      path = Keyword.get(opts, :out) || default_wav_name(header.session_id, range)
+
+      format = Map.take(header, [:sample_rate, :channels, :bits_per_sample])
+
+      case check_wav_size(audio) do
+        :ok ->
+          File.write!(path, Wav.encode(audio, format))
+
+          IO.puts(
+            "\n#{path} — #{header.sample_rate} Hz, #{header.channels} canal(is), " <>
+              "#{header.bits_per_sample} bits"
+          )
+
+        {:error, reason} ->
+          abort(reason)
+      end
+    else
+      {:error, reason} -> abort(reason)
+    end
+  end
+
+  # Verifica antes de exportar: entregar áudio de uma sessão adulterada
+  # sem dizer nada seria o oposto do que esta ferramenta existe para
+  # fazer.
+  defp export_audio(session, signer, range, opts) do
+    with {:ok, records, audio} <- select(session, range) do
+      report = verify_selection(session, signer, records, audio, range)
+      render_export_report(report, session, range, opts)
+
+      cond do
+        records == [] ->
+          {:error, "a sessão não tem nenhum bloco para exportar"}
+
+        Report.no_findings?(report) ->
+          {:ok, audio}
+
+        Keyword.get(opts, :force, false) ->
+          IO.puts("\nexportando mesmo assim por causa de --force")
+          {:ok, audio}
+
+        true ->
+          {:error, "a verificação acusou adulteração; use --force para exportar assim mesmo"}
+      end
+    end
+  end
+
+  defp select(session, nil), do: {:ok, session.records, session.audio_chunks}
+  defp select(session, from..to//_), do: slice(session, from, to)
+
+  defp verify_selection(session, signer, _records, _audio, nil) do
+    Verifier.verify_session(
+      session.header,
+      session.records,
+      session.audio_chunks,
+      session.seal,
+      signer
+    )
+  end
+
+  defp verify_selection(session, signer, records, audio, _range) do
+    header = session.header.payload
+    Verifier.verify_clip(header.public_key, header.session_id, records, audio, signer)
+  end
+
+  defp render_export_report(report, session, nil, opts) do
+    Render.verify_report(report, session, pinned_alg?: Keyword.has_key?(opts, :alg))
+  end
+
+  defp render_export_report(report, _session, range, _opts) do
+    Render.clip_report(report, range)
+  end
+
+  defp fetch_range(opts, session) do
+    case {Keyword.get(opts, :from), Keyword.get(opts, :to)} do
+      {nil, nil} -> {:ok, nil}
+      {from, nil} -> {:ok, from..(length(session.records) - 1)}
+      {nil, to} -> {:ok, 0..to}
+      {from, to} -> {:ok, from..to}
+    end
+  end
+
+  defp default_wav_name(session_id, nil), do: "#{Base.encode16(session_id, case: :lower)}.wav"
+
+  defp default_wav_name(session_id, from..to//_),
+    do: "#{Base.encode16(session_id, case: :lower)}_#{from}-#{to}.wav"
+
+  defp check_wav_size(audio) do
+    size = IO.iodata_length(audio)
+
+    if size > Wav.max_data_size() do
+      {:error, "áudio de #{size} bytes passa do limite de 4 GiB do formato WAV"}
+    else
+      :ok
     end
   end
 

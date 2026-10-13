@@ -95,6 +95,7 @@ lib/hermex/
     chain.ex             # encadeamento de registros
     signed.ex            # payload + assinatura, message/1 monta tag <> encode(payload)
     level_meter.ex       # RMS do bloco, para a UI
+    wav.ex               # cabeçalho RIFF para exportar (little-endian!)
     recorder_state.ex    # reducer: (estado, evento) -> {estado, [comando]}
     verifier.ex          # manifesto + áudio -> relatório
     report.ex
@@ -110,7 +111,7 @@ lib/hermex/
     clock/system.ex
     store/fs.ex
   recorder.ex            # GenServer magro
-  cli.ex                 # record | verify | clip | attack
+  cli.ex                 # record | verify | clip | export | attack
   cli/render.ex          # apresentação com Owl
   cli/attack.ex          # cenários de adulteração nos dois modos
 ```

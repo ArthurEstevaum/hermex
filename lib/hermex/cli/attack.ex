@@ -61,19 +61,15 @@ defmodule Hermex.CLI.Attack do
   @doc """
   O que conta como detecção nesta demonstração.
 
-  `:unsealed` **não** conta: uma sessão sem selo é um estado legítimo
-  (um crash, por exemplo), reportado honestamente como tal — não é uma
-  acusação de adulteração. É justamente por isso que o cenário
-  `truncate_unsealed` passa despercebido nos dois modos.
+  Usa `Report.no_findings?/1` para que esta demonstração e a exportação
+  concordem sobre o que é adulteração — se divergissem, a ferramenta se
+  contradiria. `:unsealed` não conta como achado, e é justamente por
+  isso que o cenário `truncate_unsealed` passa despercebido nos dois
+  modos.
   """
   @spec outcome(Report.t()) :: outcome()
   def outcome(%Report{} = report) do
-    broken? =
-      report.header_valid? == false or
-        Enum.any?(report.blocks, fn {_index, status} -> status != :ok end) or
-        report.session_status in [:seal_mismatch, :truncated]
-
-    if broken?, do: :detected, else: :undetected
+    if Report.no_findings?(report), do: :undetected, else: :detected
   end
 
   defp run_scenario(scenario, signer, key) do

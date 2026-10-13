@@ -25,6 +25,7 @@ echo 'experimental-features = nix-command flakes' >> ~/.config/nix/nix.conf
 ./hermex record --seconds 10        # grava e assina (ENTER para parar)
 ./hermex verify sessions/<id>       # relatório por bloco + status da sessão
 ./hermex clip sessions/<id> --from 2 --to 5
+./hermex export sessions/<id>       # verifica e exporta WAV (recusa se adulterada)
 ./hermex attack                     # o que a assinatura pega e o hash sozinho não
 ```
 
