@@ -25,6 +25,9 @@ hermex-*.tar
 # Temporary files, for example, from tests.
 /tmp/
 
+# Binário gerado por mix escript.build
+/hermex
+
 # Dialyzer PLT cache
 /priv/plts/
 

@@ -112,6 +112,7 @@ lib/hermex/
   recorder.ex            # GenServer magro
   cli.ex                 # record | verify | clip | attack
   cli/render.ex          # apresentação com Owl
+  cli/attack.ex          # cenários de adulteração nos dois modos
 ```
 
 ## Convenções

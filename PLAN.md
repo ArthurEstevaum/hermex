@@ -73,10 +73,25 @@ Objetivo de hoje: CLI funcional que grava, verifica (sessão inteira e trecho) e
   `:extra_audio_bytes` para expor áudio apensado que nenhum registro cobre.
 
 ### 5. CLI (~40 min)
-- [ ] `record`: bloco ao vivo com tempo, blocos assinados e medidor de nível (Owl)
-- [ ] `verify`: barra de integridade colorida por bloco + tabela de falhas
-- [ ] `clip`: extrai e verifica blocos i..j
-- [ ] `attack`: roda os cenários nos dois modos e mostra o resultado em caixas
+- [x] `LevelMeter`: RMS do bloco (validado contra o `volumedetect` do ffmpeg)
+- [x] `record`: bloco ao vivo com tempo, blocos assinados e medidor de nível (Owl)
+- [x] `verify`: barra de integridade colorida por bloco + tabela de falhas
+- [x] `clip`: extrai e verifica blocos i..j
+- [x] `attack`: roda os cenários nos dois modos e mostra o resultado em caixas
+- [x] `mix escript.build` gera o binário `hermex`
+
+  **Bug encontrado rodando a demo:** o cenário `rewrite_chain` aparecia como detectado
+  no modo só-hash, contradizendo o texto da própria demonstração. O atacante simulado
+  mantinha o selo antigo, e era o selo que denunciava. Um atacante que recalcula a
+  cadeia também recalcula o selo (recalcular hash não exige segredo); o que ele não
+  consegue é assinar. Corrigido e travado em `attack_test.exs`.
+
+  **Ressalvas obrigatórias na saída do `verify`** (testadas em `render_test.exs`):
+  timestamp é autodeclarado, a chave pública só prova consistência e não identidade,
+  e o algoritmo veio do próprio arquivo quando `--alg` não é passado.
+
+  **`--alg` é a defesa de downgrade de verdade:** verificar uma sessão ed25519 com
+  `--alg unsigned` dá `CABEÇALHO INVÁLIDO` em vez de aceitar tudo.
 
 ## Se apertar o tempo, cortar nesta ordem
 1. Mox (usar fakes escritos à mão)

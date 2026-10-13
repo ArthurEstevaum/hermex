@@ -19,8 +19,12 @@ defmodule Hermex.Adapters.Signer.Ed25519File do
   @doc "Carrega o par de chaves de `path`, ou gera um novo e grava nele."
   @spec load_or_generate(Path.t()) :: key()
   def load_or_generate(path) do
-    KeyFile.load_or_generate(path, fn -> :crypto.generate_key(:eddsa, :ed25519) end)
+    KeyFile.load_or_generate(path, fn -> generate() end)
   end
+
+  @doc "Gera um par efêmero, sem tocar no disco (usado pela demonstração de ataques)."
+  @spec generate() :: key()
+  def generate, do: :crypto.generate_key(:eddsa, :ed25519)
 
   @impl true
   def public_key({public, _private}), do: public

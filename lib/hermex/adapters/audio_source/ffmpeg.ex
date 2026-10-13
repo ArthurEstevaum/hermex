@@ -41,8 +41,25 @@ defmodule Hermex.Adapters.AudioSource.Ffmpeg do
 
   @impl true
   def close(port) do
-    if Port.info(port), do: Port.close(port)
+    # O ffmpeg sai limpo ao receber "q" na entrada padrão. Fechar o Port
+    # direto arranca o cano debaixo dele e enche o terminal de "Broken
+    # pipe" — barulho que faz uma gravação normal parecer um erro.
+    if Port.info(port) do
+      Port.command(port, "q")
+      await_exit(port, 500)
+      if Port.info(port), do: Port.close(port)
+    end
+
     :ok
+  end
+
+  defp await_exit(port, timeout) do
+    receive do
+      {^port, {:exit_status, _status}} -> :ok
+      {^port, {:data, _bytes}} -> await_exit(port, timeout)
+    after
+      timeout -> :timeout
+    end
   end
 
   @impl true

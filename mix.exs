@@ -8,6 +8,7 @@ defmodule Hermex.MixProject do
       elixir: "~> 1.17",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
+      escript: [main_module: Hermex.CLI],
       deps: deps(),
       dialyzer: [plt_add_apps: [:mix, :ex_unit]]
     ]

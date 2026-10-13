@@ -22,6 +22,7 @@ defmodule Hermex.Recorder do
           | {:audio_source, module()}
           | {:audio_source_opts, keyword()}
           | {:clock, module()}
+          | {:subscriber, pid()}
           | {:sample_rate, pos_integer()}
           | {:channels, pos_integer()}
           | {:bits_per_sample, 8 | 16 | 24 | 32}
@@ -43,6 +44,15 @@ defmodule Hermex.Recorder do
   @spec stop(GenServer.server()) ::
           {:ok, %{session_id: binary(), total_chunks: non_neg_integer()}}
   def stop(recorder), do: GenServer.call(recorder, :stop)
+
+  @typedoc """
+  Notificação enviada ao `:subscriber` a cada bloco gravado, para a UI.
+
+  Carrega o áudio bruto em vez de um nível já calculado: medir é decisão
+  de apresentação, e o recorder não tem por que conhecer o medidor.
+  """
+  @type notification ::
+          {:hermex_chunk, %{index: non_neg_integer(), audio: binary(), captured_at_us: integer()}}
 
   @impl true
   def init(opts) do
@@ -67,6 +77,7 @@ defmodule Hermex.Recorder do
          audio_source: audio_source,
          source_handle: source_handle,
          clock: clock,
+         subscriber: Keyword.get(opts, :subscriber),
          session_id: session_id,
          recorder_state: RecorderState.new(header)
        }}
@@ -108,6 +119,12 @@ defmodule Hermex.Recorder do
   defp run_command({:sign_and_store, record, audio}, state) do
     signed = sign(state.signer, state.signer_key, record)
     :ok = state.store.put_chunk(state.store_handle, signed, audio)
+
+    notify(
+      state,
+      {:hermex_chunk, %{index: record.index, audio: audio, captured_at_us: record.captured_at_us}}
+    )
+
     state
   end
 
@@ -116,6 +133,9 @@ defmodule Hermex.Recorder do
     :ok = state.store.put_seal(state.store_handle, signed)
     state
   end
+
+  defp notify(%{subscriber: nil}, _notification), do: :ok
+  defp notify(%{subscriber: pid}, notification), do: send(pid, notification)
 
   defp sign(signer, signer_key, payload) do
     %Signed{payload: payload, signature: signer.sign(signer_key, Signed.message(payload))}
