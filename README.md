@@ -13,6 +13,14 @@ mix test
 mix escript.build
 ```
 
+Se `nix develop` reclamar que `nix-command` está desabilitado, habilite flakes
+uma vez (nível de usuário, sem sudo):
+
+```
+mkdir -p ~/.config/nix
+echo 'experimental-features = nix-command flakes' >> ~/.config/nix/nix.conf
+```
+
 ```
 ./hermex record --seconds 10        # grava e assina (ENTER para parar)
 ./hermex verify sessions/<id>       # relatório por bloco + status da sessão
